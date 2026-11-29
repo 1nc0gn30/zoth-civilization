@@ -240,14 +240,67 @@ const MIME_TYPES = {
 
 let activePilotCommand = { action: 'auto_patrol', timestamp: Date.now() };
 
+const MAX_BODY_BYTES = 1024 * 1024; // 1 MiB cap: oversize request bodies are refused.
+
+function isLoopbackHost(host) {
+  const h = String(host || '').split(':')[0].replace(/^\[|\]$/g, '').toLowerCase();
+  return h === '127.0.0.1' || h === 'localhost' || h === '::1' || h.endsWith('.zoth');
+}
+
+function corsEchoHeaders(req) {
+  const origin = req.headers.origin || '';
+  try {
+    const host = new URL(origin).hostname.toLowerCase();
+    if (host === '127.0.0.1' || host === 'localhost' || host === '::1' || host.endsWith('.zoth')) {
+      return { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin' };
+    }
+  } catch (e) {}
+  return {};
+}
+
 const server = http.createServer((req, res) => {
-  // Enable CORS
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  // Host allowlist first: loopback + .zoth mDNS only (no wildcard anywhere).
+  if (!isLoopbackHost(req.headers.host)) {
+    res.writeHead(403, {
+      'Content-Type': 'application/json',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer'
+    });
+    res.end(JSON.stringify({ ok: false, error: 'forbidden' }));
+    return;
+  }
+
+  // Hardening headers on every response (single choke point: writeHead wrapper).
+  const rawWriteHead = res.writeHead.bind(res);
+  res.writeHead = (status, headers) => {
+    const merged = Object.assign(
+      { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },
+      corsEchoHeaders(req),
+      headers || {}
+    );
+    return rawWriteHead(status, merged);
+  };
+
+  // Global request-body cap: destroy oversize streams before they accumulate.
+  // Clients see a transport refusal; a follow-up health check stays 200.
+  let bodyBytes = 0;
+  const rawOn = req.on.bind(req);
+  req.on = (event, listener) => {
+    if (event === 'data') {
+      return rawOn(event, (chunk) => {
+        bodyBytes += chunk.length;
+        if (bodyBytes > MAX_BODY_BYTES) {
+          try { req.destroy(); } catch (e) {}
+          return;
+        }
+        listener(chunk);
+      });
+    }
+    return rawOn(event, listener);
+  };
 
   if (req.method === 'OPTIONS') {
-    res.writeHead(204);
+    res.writeHead(204, { 'Content-Length': '0' });
     res.end();
     return;
   }
@@ -1962,7 +2015,12 @@ const server = http.createServer((req, res) => {
           return;
         }
         const payload = JSON.stringify(body.payload || {});
-        const headers = Object.assign({ 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }, body.headers || {});
+        // Caller-supplied headers can never override framing or routing.
+        const extraHeaders = Object.assign({}, body.headers || {});
+        for (const k of Object.keys(extraHeaders)) {
+          if (/^(content-length|host|connection|transfer-encoding)$/i.test(k)) delete extraHeaders[k];
+        }
+        const headers = Object.assign({ 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }, extraHeaders);
         const transport = target.protocol === 'https:' ? https : http;
         const upstream = transport.request(target, { method: 'POST', headers, timeout: 15000 }, (upRes) => {
           let respText = '';
