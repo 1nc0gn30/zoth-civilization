@@ -64,6 +64,23 @@ def test_live_civilization_api_status_and_reflections():
         proc.wait(timeout=5)
 
 
+def test_civics_controls_snapshot_and_poll():
+    with open(os.path.join(ROOT, "public", "civics.html"), "r") as f:
+        html = f.read()
+    # Poll-interval selector persisted client-side only
+    assert 'id="pollSel"' in html
+    assert "zoth.civics.pollMs" in html
+    # Copy-JSON-snapshot button wired to clipboard, zero egress
+    assert 'id="snapBtn"' in html
+    assert "copySnapshot" in html
+    assert "lastSnapshot" in html
+    assert "navigator.clipboard" in html
+    # No new network writes: only the pre-existing loopback GETs
+    assert "fetch(" in html
+    assert html.count("fetch(") == 1
+    assert "XMLHttpRequest" not in html
+
+
 def test_host_allowlist_blocks_evil_host():
     proc = _spawn_guarded_server(19592)
     try:
