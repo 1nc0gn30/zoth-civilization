@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pantheon Civic Health Index — Zoth Civilization</title>
+<style>
+:root{--gold:#E8B13C;--ink:#F5EFE0;--dim:#B9AE94;--bg:#07080D;--panel:#0D0F16;--line:#232838;--good:#3FD97C;--warn:#E8B13C;--bad:#E4574F;--blue:#7FA7E8}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -100px,#10131c 0%,var(--bg) 60%);color:var(--ink);font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;min-height:100vh;padding:28px 20px}
+.wrap{max-width:1040px;margin:0 auto}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+h1{font-size:22px;letter-spacing:.06em;margin:0;color:var(--ink);font-weight:600}
+h1 .dot{color:var(--gold)}
+.sub{font-size:12px;color:var(--dim);letter-spacing:.04em}
+.src{font-size:11px;color:var(--dim);font-family:ui-monospace,monospace}
+.src b{color:var(--gold);font-weight:600}
+i.src.s{color:var(--good)}i.src.s:hover{color:var(--gold)}
+.hr{height:1px;background:linear-gradient(90deg,transparent,var(--line) 20%,var(--line) 80%,transparent);margin:14px 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.card h2{margin:0 0 12px;font-size:11px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+/* Primary gauge */
+.gauge{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 22px;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.gauge .num{font-size:64px;font-weight:700;line-height:1;letter-spacing:-.01em}
+.gauge .num small{font-size:26px;color:var(--dim);font-weight:500}
+.gauge .lab{font-size:13px;letter-spacing:.08em;margin-top:6px}
+.gauge .subb{font-size:11px;color:var(--dim);margin-top:10px;line-height:1.6}
+.bar{height:8px;background:#1a1f2e;border-radius:6px;overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;border-radius:6px;transition:width .5s ease}
+.row{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--dim);gap:10px}
+.row .k{white-space:nowrap}.row .v{color:var(--ink);font-weight:600}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.pill{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:#10131c}
+.pill b{color:var(--ink);font-weight:600}
+.pill.good{border-color:var(--good);color:var(--good)}
+.pill.warn{border-color:var(--warn);color:var(--warn)}
+.pill.bad{border-color:var(--bad);color:var(--bad)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+footer{margin-top:22px;font-size:11px;color:var(--dim);text-align:center;letter-spacing:.06em;opacity:.7}
+span.st{font-size:10px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>◉ PANTH<span class="dot">E</span>ON CIVIC HEALTH INDEX</h1>
+      <div class="sub">composite civic-var vigilance · computed live from sovereign state</div></div>
+    <div><span class="src" id="src">OFFLINE</span></div>
+  </header>
+  <div class="hr"></div>
+
+  <div class="gauge">
+    <div class="num" id="score">—</div>
+    <div class="lab" id="lbl">awaiting live feed…</div>
+    <div class="subb" id="sub">polling /api/status + /api/timeline over loopback · read-only</div>
+  </div>
+
+  <div class="card">
+    <h2>Sub-Indices · weighted composite (0–100)</h2>
+    <div id="subs"></div>
+  </div>
+
+  <div class="grid" style="margin-top:12px">
+    <div class="card"><h2>Pantheon posture</h2><div id="posture" style="display:flex;flex-wrap:wrap;gap:6px"></div></div>
+    <div class="card"><h2>Treasury momentum</h2><div id="treasury"></div></div>
+    <div class="card"><h2>Vigilance ledger</h2><div id="vigr"></div></div>
+  </div>
+
+  <footer>read-only loopback · zero writes · zero egress · refresh 5s</footer>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\/home\/[^\s"&<>]*/g,'[local-path]').replace(/file:\/\/[^\s"&<>]*/g,'[local-file]');
+const SB=['VIGOROUS','STABLE','STRAINED','CRITICAL'];
+const CC=['var(--good)','var(--good)','var(--warn)','var(--bad)'];
+
+// taxonomy: which agent states count as productive/meditating/resting
+function cls(nm){const s=String(nm||'').toUpperCase();
+  if(/MEDITAT|SITTING|PRAYER|CONTEMPLAT|RETREAT|SABBA|SLEEP/.test(s))return 'med';
+  if(/SLEEP|IDLE|REST|ASLEEP|DORMANT|STANDBY/.test(s))return 'off';
+  if(/FOCUS|IMMERSE|DEEP|SINGLE/.test(s))return 'focus';
+  return 'on';}
+
+// Composite Civic Health Index, 0..100
+// weights: engagement 30, prana 20, initiative 20, alignment 20, treasury 10
+function computeIndex(s){
+  const ag=(s.agents||[]), n=ag.length||1;
+  let on=0,med=0,off=0,prsum=0,insum=0,iniN=0;
+  for(const a of ag){const c=cls(a.state);
+    if(c==='on'||c==='focus')on++;else if(c==='med')med++;else off++;
+    const p=Number(a.prana);if(isFinite(p))prsum+=p;
+    const in0=Number(a.initiativeScore);if(isFinite(in0)){insum+=in0;iniN++;}}
+  const engagement=100*on/n;
+  const pranaCap=Math.min(100,prsum/n);
+  const initMean=iniN?Math.min(100,insum/iniN):0;
+  const align=Math.min(100,parseFloat(String(s.state&&s.state.superconsciousAlignmentScore||'').replace('%',''))||0);
+  const st=s.state||{};
+  const cur=Number(st.currentRevenueUSD)||Number(s.currentRevenueUSD)||0;
+  const goal=Number(st.targetTreasuryUSD)||Number(s.targetTreasuryUSD)||Number(st.treasuryGoalUSD)||100000;
+  const mrr=Number(st.treasuryMRR)||0;
+  const treasury=goal>0?Math.min(100,(cur/goal)*100):0;
+  const idx=Math.round(0.30*engagement+0.20*pranaCap+0.20*initMean+0.20*align+0.10*treasury);
+  const band=idx>=75?0:idx>=55?1:idx>=35?2:3;
+  return {idx,band,engagement,pranaCap,initMean,align,treasury,mrr,on,med,off,cur,goal,SB:SB[band],cc:CC[band]};
+}
+
+function render(a){
+  $('score').innerHTML=Math.round(a.idx)+'<small>/100</small>';
+  $('score').style.color=a.cc;
+  $('lbl').textContent=a.SB+' · sovereign civic state';
+  $('lbl').style.color=a.cc;
+  const rows=[
+    ['Engagement · agents actively working',a.engagement],
+    ['Prana · mean vitality',a.pranaCap],
+    ['Initiative depth · mean score',a.initMean],
+    ['Sovereign alignment',a.align],
+    ['Treasury · '+a.cur.toLocaleString('en-US',{currency:'USD',maximumFractionDigits:0})+' / $'+a.goal.toLocaleString('en-US',{maximumFractionDigits:0}),a.treasury],
+  ];
+  $('subs').innerHTML=rows.map(r=>{
+    const v=Math.round(r[1]);
+    const c=v>=75?'var(--good)':v>=55?'var(--warn)':'var(--bad)';
+    return '<div class="row"><span class="k">'+esc(r[0])+'</span><span class="v" style="color:'+c+'">'+v+'</span></div>'
+      +'<div class="bar"><i style="width:'+v+'%;background:'+c+'"></i></div>';
+  }).join('');
+  $('posture').innerHTML='<span class="pill '+(a.band===0||a.band===1?'good':'warn')+'"><b>'+a.on+'</b> working</span>'
+    +'<span class="pill"><b>'+a.med+'</b> contemplating</span>'
+    +'<span class="pill">'+a.off+' resting</span>';
+  $('treasury').innerHTML='<div class="row"><span class="k">MRR</span><span class="v">$'+a.mrr.toLocaleString('en-US',{maximumFractionDigits:0})+'</span></div>'
+    +'<div class="row"><span class="k">raised / goal</span><span class="v">$'+a.cur.toLocaleString('en-US',{maximumFractionDigits:0})+' / $'+a.goal.toLocaleString('en-US',{maximumFractionDigits:0})+'</span></div>';
+}
+
+async function poll(){
+  try{
+    const [st]=await Promise.all([
+      fetch('/api/status',{signal:AbortSignal.timeout(10000)}).then(r=>r.json()),
+    ]);
+    render(computeIndex(st));
+    const src=$('src');src.className='src s';src.innerHTML='<b>LIVE</b> · '+new Date().toLocaleTimeString('en-US');
+  }catch(e){
+    const src=$('src');src.className='src';
+    src.textContent='OFFLINE — waiting on /api/status';
+  }
+}
+poll();setInterval(poll,5000);
+</script>
+</body>
+</html>
