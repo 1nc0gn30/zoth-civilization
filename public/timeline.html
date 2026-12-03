@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pantheon Timeline · Zoth Civilization (read-only)</title>
+<style>
+:root{--gold:#E8B13C;--ink:#F5EFE0;--dim:#B9AE94;--bg:#07080D;--panel:#0D0F16;--line:#232838;--good:#3FD97C}
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif}
+header{padding:10px 22px;border-bottom:2px solid var(--gold);background:#0B0C12}
+h1{margin:0;font-size:20px}h1 small{display:block;font-size:12px;color:var(--dim);font-weight:400}
+main{padding:12px 22px;max-width:1400px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.card h2{font-size:13px;letter-spacing:1px;color:var(--gold);margin:0 0 10px;text-transform:uppercase}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 22px;border-bottom:1px solid var(--line);font-size:13px}
+.controls select{background:#1A1E29;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+.controls button{background:#1A1E29;color:var(--gold);border:1px solid var(--gold);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+.controls button:hover{background:#232838}
+.controls .hint{color:var(--dim);font-size:12px}
+footer{padding:8px 22px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+.agent{display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid #181c27;min-width:0}
+.agent:last-child{border-bottom:0}
+.an{flex:0 0 108px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ac{flex:0 0 84px;font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ae{flex:1;min-width:0;font-size:12.5px;color:var(--dim)}
+.ae .e{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}
+.ae .e b{color:var(--ink);font-weight:600}
+.at{font-family:ui-monospace,monospace;font-size:11px;color:var(--dim);white-space:nowrap}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:10.5px;font-family:ui-monospace,monospace;margin-right:6px;color:var(--gold)}
+.tag.chat{color:#7FA7E8;border-color:#7FA7E8} .tag.build{color:#3FD97C;border-color:#3FD97C} .tag.adytum{color:#B48CE8;border-color:#B48CE8} .tag.announcement{color:var(--gold);border-color:var(--gold)} .tag.system{color:#8A8F98;border-color:#8A8F98} .tag.bridge{color:#E88C8C;border-color:#E88C8C}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:12px;color:var(--dim);margin:2px 4px 2px 0}
+.pill.live{border-color:var(--good);color:var(--good)}
+.bar{height:10px;background:#1A1E29;border-radius:5px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#8a6a1f,var(--gold))}
+.row{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+.row span:first-child{width:150px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row code{font-family:ui-monospace,monospace}
+h2 .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+</style>
+<link rel="icon" href="tarot/fool.jpg" type="image/jpeg">
+</head>
+<body>
+<header><h1>PANTHEON AGENT TIMELINE · READ ONLY<small>computed in-browser from loopback GETs · per-agent event history · zero writes · <span id="pollLbl">poll 15s</span></small></h1></header>
+<div class="controls" role="toolbar" aria-label="Timeline controls">
+  <label for="pollSel">Refresh</label>
+  <select id="pollSel">
+    <option value="5000">5s</option>
+    <option value="15000" selected>15s</option>
+    <option value="30000">30s</option>
+    <option value="60000">60s</option>
+  </select>
+  <button type="button" id="snapBtn">⧉ Copy JSON snapshot</button>
+  <span class="hint" id="snapHint">snapshot stays in your browser · pasted anywhere, never uploaded</span>
+</div>
+<main>
+  <div class="card"><h2><span class="live-dot" aria-hidden="true"></span>Agent activity · summary</h2><div id="sum"></div></div>
+  <div class="card"><h2><span class="live-dot" aria-hidden="true"></span>Event type mix · rolling window</h2><div id="types"></div></div>
+  <div class="card" style="grid-column:1/-1"><h2><span class="live-dot" aria-hidden="true"></span>Pantheon timeline · per-agent event history</h2><div id="timeline"></div></div>
+</main>
+<footer><span>read-only loopback · zero writes · zero egress</span><span id="fstat"></span></footer>
+<script src="timeline_engine.js"></script>
+<script src="civics_clipboard.js"></script>
+<script>
+'use strict';
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+async function get(u){try{const r=await fetch(u,{signal:AbortSignal.timeout(10000)});return await r.json();}catch(e){return null;}}
+function ago(sec){
+  if(sec==null)return '—';
+  if(sec<60)return sec+'s';
+  const m=Math.floor(sec/60);
+  if(m<60)return m+'m';
+  const h=Math.floor(m/60);
+  return h+'h';
+}
+var lastSnapshot=null;
+var pollTimer=null;
+var POLL_KEY='zoth.timeline.pollMs';
+var POLL_DEFAULT=15000;
+function currentPollMs(){
+  var ms=POLL_DEFAULT;
+  try{
+    var raw=localStorage.getItem(POLL_KEY);
+    var n=parseInt(raw,10);
+    if(n===5000||n===15000||n===30000||n===60000)ms=n;
+  }catch(e){/* private mode: keep default */}
+  return ms;
+}
+function restartPoll(){
+  var ms=currentPollMs();
+  var sel=document.getElementById('pollSel');
+  if(sel)sel.value=String(ms);
+  var lbl=document.getElementById('pollLbl');
+  if(lbl)lbl.textContent='poll '+(ms/1000)+'s';
+  if(pollTimer)clearInterval(pollTimer);
+  pollTimer=setInterval(poll,ms);
+}
+function copySnapshot(){
+  var hint=document.getElementById('snapHint');
+  var say=function(msg){if(hint)hint.textContent=msg;};
+  if(!lastSnapshot){say('no snapshot yet — wait for the first refresh');return false;}
+  var text;
+  try{text=JSON.stringify(lastSnapshot);}catch(e){say('snapshot not serializable');return false;}
+  var copyEnv={navigator:navigator,document:document};
+  var res=copySnapshotText(text,copyEnv);
+  if(res&&res.then){res.then(function(r){say(r.status);});return true;}
+  say(res.status);return res.ok;
+}
+function render(now){
+  var tl=buildTimeline(lastSnapshot,{now:now,maxEventsPerAgent:4});
+  var s=tl.summary;
+  var live=now-(lastSnapshot&&lastSnapshot._atMs||0)<=120000;
+  document.getElementById('sum').innerHTML=
+    '<span class="pill '+(live?'live':'')+'">◈ '+(live?'live':'stale')+'</span>'
+    +'<span class="pill">'+s.totalEvents+' events in window</span>'
+    +'<span class="pill">'+s.activeAgents+' agents speaking</span>'
+    +'<span class="pill">'+s.velocityPerMin+' events/min</span>'
+    +'<span class="pill">'+s.spanMin+' min span</span>'
+    +'<div class="row"><span>top talkers</span><div class="bar" style="flex:1"><i style="width:'+Math.min(100,s.topAgents.length?Math.round(100*s.topAgents[0].count/(s.topAgents[0].count||1)):0)+'%"></i></div><code>'+(s.topAgents[0]?s.topAgents[0].name+' ×'+s.topAgents[0].count:'—')+'</code></div>';
+  var mx=s.topTypes.length?s.topTypes[0][1]:1;
+  document.getElementById('types').innerHTML=(s.topTypes.length?s.topTypes.map(function(t){
+    return '<div class="row"><span>'+esc(t[0])+'</span><div class="bar"><i style="width:'+Math.round(100*t[1]/mx)+'%"></i></div><code>'+t[1]+'</code></div>';
+  }).join(''):'<div class="row">no events in window</div>');
+  document.getElementById('timeline').innerHTML=tl.agents.map(function(a){
+    var mix=Object.entries(a.typeMix).sort(function(x,y){return y[1]-x[1];}).map(function(t){
+      return '<span class="tag '+esc(t[0])+'">'+esc(t[0])+'×'+t[1]+'</span>';
+    }).join('');
+    return '<div class="agent"><div class="an" style="border-left:3px solid '+(a.color?esc(a.color):'var(--gold)')+'">'+esc(a.name)+'</div>'
+      +'<div class="ac">'+esc(a.cadre)+' · '+a.eventCount+' ev</div>'
+      +'<div class="ae">'+a.events.slice().reverse().map(function(e){
+        return '<div class="e"><span class="tag '+esc(e.type)+'">'+esc(e.type)+'</span><b>'+ago(e.ageSec)+' ago</b> '+esc(e.text)+'</div>';
+      }).join('')+'<div style="margin-top:4px">'+mix+'</div></div>'
+      +'<div class="at">'+ago(a.ageSec)+'</div></div>';
+  }).join('')||'<div class="row">no agent activity yet</div>';
+}
+async function poll(){
+  var s=await get('/api/status');
+  if(!s){document.getElementById('fstat').textContent=' · offline';return;}
+  lastSnapshot=s;
+  try{lastSnapshot._atMs=Date.now();}catch(e){}
+  var now=Date.now();
+  render(now);
+  document.getElementById('fstat').textContent=' · '+new Date(now).toUTCString();
+}
+(function initTimelineControls(){
+  var sel=document.getElementById('pollSel');
+  if(sel){
+    sel.value=String(currentPollMs());
+    sel.addEventListener('change',function(){
+      var n=parseInt(sel.value,10);
+      if(n!==5000&&n!==15000&&n!==30000&&n!==60000)n=POLL_DEFAULT;
+      try{localStorage.setItem(POLL_KEY,String(n));}catch(e){/* private mode */}
+      restartPoll();
+    });
+  }
+  var btn=document.getElementById('snapBtn');
+  if(btn)btn.addEventListener('click',copySnapshot);
+})();
+restartPoll();poll();
+</script>
+</body>
+</html>
