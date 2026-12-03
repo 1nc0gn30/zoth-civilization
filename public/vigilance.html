@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sovereign Health Composite · Zoth Civilization (read-only)</title>
+<style>
+:root{--gold:#E8B13C;--ink:#F5EFE0;--dim:#B9AE94;--bg:#07080D;--panel:#0D0F16;--line:#232838;--good:#3FD97C}
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif}
+header{padding:10px 22px;border-bottom:2px solid var(--gold);background:#0B0C12}
+h1{margin:0;font-size:20px}h1 small{display:block;font-size:12px;color:var(--dim);font-weight:400}
+main{padding:12px 22px;max-width:1400px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.card h2{font-size:13px;letter-spacing:1px;color:var(--gold);margin:0 0 10px;text-transform:uppercase}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 22px;border-bottom:1px solid var(--line);font-size:13px}
+.controls select{background:#1A1E29;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+.controls button{background:#1A1E29;color:var(--gold);border:1px solid var(--gold);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+.controls button:hover{background:#232838}
+.controls .hint{color:var(--dim);font-size:12px}
+footer{padding:8px 22px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:12px;color:var(--dim);margin:2px 4px 2px 0}
+.pill.live{border-color:var(--good);color:var(--good)}
+.bar{height:10px;background:#1A1E29;border-radius:5px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#8a6a1f,var(--gold))}
+.bar i.good{background:linear-gradient(90deg,#1f8a58,var(--good))}
+.row{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+.row span:first-child{width:130px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row code{font-family:ui-monospace,monospace}
+h2 .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.score{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.gauge{position:relative;width:118px;height:118px;flex:0 0 auto}
+.gauge svg{transform:rotate(-90deg)}
+.gauge .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gauge .num{font-size:34px;font-weight:700;line-height:1}
+.gauge .grd{font-size:13px;color:var(--dim);margin-top:2px}
+.cadre{display:flex;gap:10px;padding:7px 2px;border-bottom:1px solid #181c27;align-items:center}
+.cadre:last-child{border-bottom:0}
+.cn{flex:0 0 96px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb{flex:0 0 92px;font-size:11.5px;color:var(--dim);white-space:nowrap}
+.cpost{display:flex;gap:6px;font-size:10px;font-family:ui-monospace,monospace}
+.cpost .on{color:var(--good)} .cpost .med{color:#B48CE8} .cpost .off{color:#8A8F98} .cpost .focus{color:#7FA7E8}
+.axis{margin:0 0 9px}
+.axis .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}
+.axis .lbl b{color:var(--ink);font-weight:600}
+.mono{font-family:ui-monospace,monospace}
+h2 .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:6px;animation:pulse 2s infinite}
+</style>
+<link rel="icon" href="tarot/fool.jpg" type="image/jpeg">
+</head>
+<body>
+<header><h1>SOVEREIGN HEALTH COMPOSITE · READ ONLY<small>computed in-browser from loopback GETs · cadre posture + 0-100 vigilance score · zero writes · <span id="pollLbl">poll 15s</span></small></h1></header>
+<div class="controls" role="toolbar" aria-label="Vigilance controls">
+  <label for="pollSel">Refresh</label>
+  <select id="pollSel">
+    <option value="5000">5s</option>
+    <option value="15000" selected>15s</option>
+    <option value="30000">30s</option>
+    <option value="60000">60s</option>
+  </select>
+  <button type="button" id="snapBtn">⧉ Copy JSON snapshot</button>
+  <span class="hint" id="snapHint">snapshot stays in your browser · pasted anywhere, never uploaded</span>
+</div>
+<main>
+  <div class="card" style="grid-column:1/-1"><h2><span class="live-dot" aria-hidden="true"></span>Vigilance score · sovereign health</h2><div class="score" id="score"></div></div>
+  <div class="card"><h2><span class="live-dot" aria-hidden="true"></span>Cadre posture</h2><div id="cadres"></div></div>
+  <div class="card"><h2><span class="live-dot" aria-hidden="true"></span>Posture mix</h2><div id="posture"></div></div>
+  <div class="card"><h2><span class="live-dot" aria-hidden="true"></span>Score ledger · per-axis</h2><div id="axes"></div></div>
+  <div class="card"><h2><span class="live-dot" aria-hidden="true"></span>Subconscious &amp; treasury</h2><div id="meta"></div></div>
+</main>
+<footer><span>read-only loopback · zero writes · zero egress</span><span id="fstat"></span></footer>
+<script src="vigilance_engine.js"></script>
+<script src="civics_clipboard.js"></script>
+<script>
+'use strict';
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+async function get(u){try{const r=await fetch(u,{signal:AbortSignal.timeout(10000)});return await r.json();}catch(e){return null;}}
+function ago(sec){
+  if(sec==null)return '—';
+  if(sec<60)return sec+'s';
+  const m=Math.floor(sec/60);
+  if(m<60)return m+'m';
+  const h=Math.floor(m/60);
+  return h+'h';
+}
+var lastSnapshot=null;
+var pollTimer=null;
+var POLL_KEY='zoth.vigilance.pollMs';
+var POLL_DEFAULT=15000;
+function currentPollMs(){
+  var ms=POLL_DEFAULT;
+  try{
+    var raw=localStorage.getItem(POLL_KEY);
+    var n=parseInt(raw,10);
+    if(n===5000||n===15000||n===30000||n===60000)ms=n;
+  }catch(e){}
+  return ms;
+}
+function restartPoll(){
+  var ms=currentPollMs();
+  var sel=document.getElementById('pollSel');
+  if(sel)sel.value=String(ms);
+  var lbl=document.getElementById('pollLbl');
+  if(lbl)lbl.textContent='poll '+(ms/1000)+'s';
+  if(pollTimer)clearInterval(pollTimer);
+  pollTimer=setInterval(poll,ms);
+}
+function copySnapshot(){
+  var hint=document.getElementById('snapHint');
+  var say=function(msg){if(hint)hint.textContent=msg;};
+  if(!lastSnapshot){say('no snapshot yet — wait for the first refresh');return false;}
+  var text;
+  try{text=JSON.stringify(lastSnapshot);}catch(e){say('snapshot not serializable');return false;}
+  var copyEnv={navigator:navigator,document:document};
+  var res=copySnapshotText(text,copyEnv);
+  if(res&&res.then){res.then(function(r){say(r.status);});return true;}
+  say(res.status);return res.ok;
+}
+function gauge(v){
+  var r=52,c=2*Math.PI*r,frac=Math.max(0,Math.min(100,v))/100;
+  var color=v>=80?'#3FD97C':v>=60?'#E8B13C':v>=40?'#E88C8C':'#FF5A5A';
+  return '<div class="gauge"><svg width="118" height="118" viewBox="0 0 118 118">'
+    +'<circle cx="59" cy="59" r="'+r+'" fill="none" stroke="#1A1E29" stroke-width="10"/>'
+    +'<circle cx="59" cy="59" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="10" '
+    +'stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+(c*(1-frac)).toFixed(2)+'"/>'
+    +'</svg><div class="val"><div class="num">'+v+'</div><div class="grd">/ 100</div></div></div>';
+}
+function render(now){
+  var v=buildVigilance(lastSnapshot,{now:now,windowMs:5*60*1000});
+  var live=now-(lastSnapshot&&lastSnapshot._atMs||0)<=120000;
+  var sc=v.score;
+  document.getElementById('score').innerHTML=
+    gauge(sc.value)
+    +'<div style="flex:1;min-width:220px">'
+    +'<span class="pill '+(live?'live':'')+'">'+(live?'◈ live':'stale')+' grade '+esc(sc.grade)+'</span>'
+    +'<span class="pill">'+v.posture.total+' agents</span>'
+    +'<span class="pill">'+v.posture.working+' working</span>'
+    +'<span class="pill">'+v.velocity.eventsInWindow+' ev/'+v.velocity.windowMin+'m</span>'
+    +'<span class="pill">'+(v.velocity.freshMs==null?'no traffic':'msg '+ago(v.velocity.freshMs/1000)+' ago')+'</span>'
+    +'<div class="row" style="margin-top:10px"><span>freshness</span><div class="bar" style="flex:1"><i class="'+(sc.value>=60?'good':'')+'" style="width:'+sc.value+'%"></i></div><code>'+sc.value+'/100</code></div>'
+    +'</div>';
+
+  document.getElementById('cadres').innerHTML=v.cadres.map(function(c){
+    return '<div class="cadre"><div class="cn" style="border-left:3px solid var(--gold)">'+esc(c.name)+'</div>'
+      +'<div class="cb">'+c.total+' · <span class="cpost"><span class="on">◉'+c.working+'</span><span class="med">◈'+c.med+'</span><span class="off">○'+c.off+'</span></span></div>'
+      +'<div class="bar" style="flex:1"><i class="'+(c.workingPct>=60?'good':'')+'" style="width:'+Math.round(c.workingPct)+'%"></i></div>'
+      +'<code class="mono">'+c.workingPct+'%</code></div>';
+  }).join('')||'<div class="row">no agents yet</div>';
+
+  var p=v.posture;
+  var mxP=Math.max(1,p.total);
+  document.getElementById('posture').innerHTML=
+    '<div class="axis"><div class="lbl"><span>Working <code>'+p.working+'</code></span></div><div class="bar"><i class="good" style="width:'+Math.round(100*p.working/mxP)+'%"></i></div></div>'
+    +'<div class="axis"><div class="lbl"><span>Focus <code>'+p.focus+'</code></span></div><div class="bar"><i style="width:'+Math.round(100*p.focus/mxP)+'%"></i></div></div>'
+    +'<div class="axis"><div class="lbl"><span>Meditating <code>'+p.med+'</code></span></div><div class="bar"><i style="width:'+Math.round(100*p.med/mxP)+'%"></i></div></div>'
+    +'<div class="axis"><div class="lbl"><span>Resting <code>'+p.off+'</code></span></div><div class="bar"><i style="width:'+Math.round(100*p.off/mxP)+'%"></i></div></div>';
+
+  document.getElementById('axes').innerHTML=sc.axes.map(function(a){
+    return '<div class="axis"><div class="lbl"><span>'+esc(a.label)+'</span><b>'+a.got+'/'+a.total+'</b></div>'
+      +'<div class="bar"><i class="'+(a.got/a.total>=0.6?'good':'')+'" style="width:'+Math.round(100*a.got/a.total)+'%"></i></div>'
+      +'<div style="font-size:11px;color:var(--dim);margin-top:2px">'+esc(a.note)+'</div></div>';
+  }).join('');
+
+  var s=v.subconscious, t=v.treasury, ad=v.adytum;
+  document.getElementById('meta').innerHTML=
+    '<div class="row"><span>Adytum cycles</span><code class="mono">'+ad.cycles.toLocaleString()+'</code></div>'
+    +'<div class="row"><span>Observational</span><code class="mono">'+ad.observational.toLocaleString()+'</code></div>'
+    +'<div class="row"><span>Episodes distilled</span><code class="mono">'+s.episodes.toLocaleString()+'</code></div>'
+    +'<div class="row"><span>Heuristics · learned</span><code class="mono">'+s.heuristics+' · '+s.learned+'</code></div>'
+    +'<div class="row"><span>Last distillation</span><code class="mono">'+(s.lastDistillAgeSec==null?'—':ago(s.lastDistillAgeSec)+' ago')+'</code></div>'
+    +'<div class="row"><span>Treasury</span><code class="mono">$'+t.current.toFixed(2)+' / $'+(t.target>=1000?(t.target/1000).toFixed(0)+'k':t.target)+'</code></div>'
+    +'<div class="row"><span>To $100k</span><code class="mono">'+(t.daysTo100K!=null?t.daysTo100K+'d':'—')+'</code></div>'
+    +'<div class="row"><span>Projected /mo</span><code class="mono">$'+(t.projectedMonthly!=null?t.projectedMonthly.toLocaleString():'—')+'</code></div>';
+}
+async function poll(){
+  var s=await get('/api/status');
+  if(!s){document.getElementById('fstat').textContent=' · offline';return;}
+  lastSnapshot=s;
+  try{lastSnapshot._atMs=Date.now();}catch(e){}
+  var now=Date.now();
+  render(now);
+  document.getElementById('fstat').textContent=' · '+new Date(now).toUTCString();
+}
+(function initVigilanceControls(){
+  var sel=document.getElementById('pollSel');
+  if(sel){
+    sel.value=String(currentPollMs());
+    sel.addEventListener('change',function(){
+      var n=parseInt(sel.value,10);
+      if(n!==5000&&n!==15000&&n!==30000&&n!==60000)n=POLL_DEFAULT;
+      try{localStorage.setItem(POLL_KEY,String(n));}catch(e){}
+      restartPoll();
+    });
+  }
+  var btn=document.getElementById('snapBtn');
+  if(btn)btn.addEventListener('click',copySnapshot);
+})();
+restartPoll();poll();
+</script>
+</body>
+</html>
