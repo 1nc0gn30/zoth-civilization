@@ -66,6 +66,12 @@ footer{margin-top:22px;font-size:11px;color:var(--dim);text-align:center;letter-
     <div class="card"><h2>Account sprawl</h2><div id="sprawl"></div></div>
   </div>
 
+  <div class="card" style="margin-top:14px;overflow:hidden">
+    <h2>Composite production index · live trend (read-only, accumulates each poll)</h2>
+    <canvas id="trend" width="1040" height="120" style="display:block;width:100%;height:120px"></canvas>
+    <div class="row" style="margin-top:6px"><span class="k">current</span><span class="v" id="trendNow">—</span></div>
+  </div>
+
   <footer>read-only loopback · zero writes · zero egress · refresh 5s</footer>
 </div>
 
@@ -151,7 +157,39 @@ function bars(entries,limit){
   }).join('');
 }
 
+const TREND_HIST=[];
+const TREND_MAX=120;
+function drawTrend(idxVal){
+  const cv=$('trend');
+  const now=$('trendNow');
+  if(!cv)return;
+  if(Number.isFinite(Number(idxVal))){TREND_HIST.push(Number(idxVal));if(TREND_HIST.length>TREND_MAX)TREND_HIST.shift();}
+  if(now)now.textContent=(Number.isFinite(Number(idxVal))?(idxVal+'/100'):'—');
+  const W=cv.width,H=cv.height,x=cv.getContext('2d');
+  x.clearRect(0,0,W,H);
+  const n=TREND_HIST.length;if(!n)return;
+  const band=c=>c==='good'?'#3FD97C':c==='warn'?'#E8B13C':c==='bad'?'#E4574F':'#7FA7E8';
+  for(let g=0;g<=4;g++){const y=H-2-((g/4)*(H-8));x.strokeStyle='rgba(255,255,255,.07)';x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke();
+    x.fillStyle='rgba(245,239,224,.5)';x.font='9px monospace';x.fillText(g*25,W-24,y-2);}
+  const min=0,max=100;
+  const px=i=>i===0?4:(4+(W-8)*(i/(TREND_MAX-1)));
+  const py=v=>H-4-((v-min)/(max-min))*(H-10);
+  const last=TREND_HIST[n-1];
+  const col=band(bandOf(last));
+  x.strokeStyle=col;x.lineWidth=2;x.lineJoin='round';
+  x.beginPath();
+  TREND_HIST.forEach((v,i)=>{const X=px(TREND_MAX-(n-i)),Y=py(v);i===0?x.moveTo(X,Y):x.lineTo(X,Y);});
+  x.stroke();
+  x.strokeStyle='rgba(255,255,255,.14)';x.beginPath();
+  TREND_HIST.forEach((v,i)=>{const Y=py(v);x.lineTo(px(TREND_MAX-(n-i)),Y);});
+  x.stroke();
+  const lx=px(TREND_MAX-1),ly=py(last);
+  x.fillStyle=col;x.beginPath();x.arc(lx,ly,3.4,0,7);x.fill();
+  x.fillStyle='rgba(0,0,0,.55)';x.fillText('last '+last+'/100 · band '+bandOf(last),8,H-8);
+}
+
 function render(a){
+  drawTrend(a.index);
   const sc=$('score');
   sc.innerHTML=a.index+'<small>/100</small>';
   sc.style.color=bandCC[a.band]||'var(--ink)';
