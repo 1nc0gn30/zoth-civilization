@@ -373,6 +373,23 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Read-only Pantheon cadre-cohesion: aggregate the per-agent activity board
+  // by cadre (member count, engaged/work ratio, avg initiative/prana/seniority)
+  // and fuse into a single 0-100 Cohesion Index. Pure computation from one
+  // snapshot via pantheon_activity_engine + pantheon_cohesion_engine. No writes.
+  if (pathname === '/api/pantheon-cohesion' && req.method === 'GET') {
+    try {
+      const cohesion = require('./public/pantheon_cohesion_engine.js');
+      const c = cohesion.buildPantheonCohesion(engine.getSnapshot());
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify(c));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(safeStringify({ error: 'pantheon-cohesion unavailable: ' + (e && e.message) }));
+    }
+    return;
+  }
+
   if ((pathname === '/api/adytum' || pathname === '/api/adytum/status') && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(safeStringify({
