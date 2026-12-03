@@ -112,8 +112,7 @@ function render(now){
   st.innerHTML=bar(c.approvedRatio);
   document.getElementById('stCode').textContent=c.approvedRatio+'% resolved';
   var prBar=document.getElementById('prBar');
-  var pend=c.total?Math.round(c.total-c.pendingCount) : 0;
-  prBar.innerHTML=bar(c.total?Math.round((c.total-c.pendingCount)/c.total*100):0);
+  prBar.innerHTML=bar(c.resolvedRatio);
   document.getElementById('prCode').textContent=c.total+' req · '+c.pendingCount+' pending · '+c.highUrgencyCount+' high/critical';
   document.getElementById('conBig').innerHTML='<span class="big">'+c.avgConsensus+'<small>/100</small></span> <span class="pill '+(c.unanimous?'live':'')+'">'+c.unanimous+' unanimous</span>'
     +' <span class="pill live">'+c.approvedRatio+'% approved/funded</span>';

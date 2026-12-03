@@ -55,8 +55,43 @@ test('conclaveSummary buckets status, urgency, category and consensus', () => {
   assert.equal(c.avgConsensus, 74); // (95+100+40+60)/4 = 73.75 -> round 74
   assert.equal(c.unanimous, 1);
   assert.equal(c.approvedRatio, 50); // 2/4
+  assert.equal(c.resolvedCount, 2); // total - pending
+  assert.equal(c.resolvedRatio, 50); // 2/4
   assert.equal(c.topConsensus[0].agent, 'Athena');
   assert.equal(c.topConsensus[0].score, 100);
+});
+
+test('resolvedCount/resolvedRatio stay finite when pendingCount is missing or mismatched', () => {
+  // Exact regression for the "NaN resolved" footgun: only status keys enumerated.
+  const rq = {
+    requisitions: [
+      { status: 'APPROVED' }, { status: 'APPROVED' }, { status: 'FUNDED' },
+      { status: 'PENDING_REVIEW' }, { status: 'PENDING_REVIEW' }
+    ]
+  };
+  const noPend = conclaveSummary(rq);
+  assert.equal(noPend.pendingCount, 3); // total - resolved (2+1)
+  assert.equal(noPend.resolvedCount, 2); // APPROVED+FUNDED buckets
+  assert.equal(noPend.resolvedRatio, 40); // 2/5
+  assert.ok(Number.isFinite(noPend.resolvedCount) && Number.isFinite(noPend.resolvedRatio));
+
+  // pendingCount coerced to 0 for a non-empty block must not collapse resolved to total.
+  const badPend = conclaveSummary({ pendingCount: 0, requisitions: rq.requisitions });
+  assert.equal(badPend.pendingCount, 0);
+  assert.equal(badPend.resolvedCount, 5); // total - pending(0)
+  assert.equal(badPend.resolvedRatio, 100);
+
+  // pendingCount exceeding total (a corrupt upstream) clamps and falls back to status enumeration.
+  const overPend = conclaveSummary({ pendingCount: 999, requisitions: rq.requisitions });
+  assert.equal(overPend.pendingCount, 3);
+  assert.equal(overPend.resolvedCount, 2);
+  assert.equal(overPend.resolvedRatio, 40);
+
+  // Empty block stays at zero, no NaN, no division guard trip.
+  const empty = conclaveSummary(null);
+  assert.equal(empty.resolvedCount, 0);
+  assert.equal(empty.resolvedRatio, 0);
+  assert.ok(Number.isFinite(empty.resolvedCount) && Number.isFinite(empty.resolvedRatio));
 });
 
 test('conclaveSummary empty and sparse blocks are safe', () => {

@@ -88,7 +88,7 @@ function dynastySummary(subagents) {
  * conclaveSummary(requisitions) -> {
  *   total, pendingCount, statusMix, urgencyMix, categoryMix,
  *   avgConsensus, topConsensus:[{agent, cadre, urgency, score, status, category}...],
- *   unanimous, approvedRatio, highUrgencyCount
+ *   unanimous, approvedRatio, highUrgencyCount, resolvedCount, resolvedRatio
  * }
  */
 function conclaveSummary(rq) {
@@ -121,9 +121,17 @@ function conclaveSummary(rq) {
   }
   byConsensus.sort((a, b) => b.score - a.score);
   const total = reqs.length;
+  // Number(resolved) stays finite even under a shape mismatch: enumerate status
+  // keys instead of subtracting pendingCount (the "NaN resolved" bug hit in scene6).
+  const resolvedFromStatus = Object.entries(status)
+    .filter(function (kv) { return kv[0] !== 'PENDING_REVIEW' && kv[0] !== 'UNKNOWN'; })
+    .reduce(function (acc, kv) { return acc + Number(kv[1] || 0); }, 0);
+  const pend = Number(block.pendingCount);
+  const pendValid = Number.isFinite(pend) && pend >= 0 && pend <= total;
+  const resolved = pendValid ? total - pend : (total ? Math.max(0, total - resolvedFromStatus) : 0);
   return {
     total,
-    pendingCount: Number(block.pendingCount) || total - approved,
+    pendingCount: pendValid ? pend : total - resolved,
     statusMix: ranked(status),
     urgencyMix: ranked(urgency),
     categoryMix: ranked(category),
@@ -131,7 +139,9 @@ function conclaveSummary(rq) {
     topConsensus: byConsensus.slice(0, 6),
     unanimous,
     highUrgencyCount: highUrgency,
-    approvedRatio: total ? Math.round((approved / total) * 100) : 0
+    approvedRatio: total ? Math.round((approved / total) * 100) : 0,
+    resolvedCount: resolved,
+    resolvedRatio: total ? Math.round((resolved / total) * 100) : 0
   };
 }
 
