@@ -342,6 +342,21 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Read-only civic analytics: run the canonical, tested civic_analytics_engine
+  // against the live snapshot. Pure computation, zero writes, zero egress.
+  if (pathname === '/api/civ-analytics' && req.method === 'GET') {
+    try {
+      const civic = require('./public/civic_analytics_engine.js');
+      const analytics = civic.buildCivicAnalytics(engine.getSnapshot());
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify(analytics));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(safeStringify({ error: 'civic-analytics unavailable: ' + (e && e.message) }));
+    }
+    return;
+  }
+
   if ((pathname === '/api/adytum' || pathname === '/api/adytum/status') && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(safeStringify({
