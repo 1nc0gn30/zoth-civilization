@@ -357,6 +357,22 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Read-only Pantheon execution-activity board: every agent's live running
+  // telemetry (conscious action/tool/state-class + activity recency) from one
+  // snapshot. Pure computation, zero writes, zero egress.
+  if (pathname === '/api/pantheon-activity' && req.method === 'GET') {
+    try {
+      const engine_ = require('./public/pantheon_activity_engine.js');
+      const board = engine_.buildPantheonActivity(engine.getSnapshot());
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify(board));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(safeStringify({ error: 'pantheon-activity unavailable: ' + (e && e.message) }));
+    }
+    return;
+  }
+
   if ((pathname === '/api/adytum' || pathname === '/api/adytum/status') && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(safeStringify({
