@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pantheon Civic Analytics — Zoth Civilization</title>
+<style>
+:root{--gold:#E8B13C;--ink:#F5EFE0;--dim:#B9AE94;--bg:#07080D;--panel:#0D0F16;--line:#232838;--good:#3FD97C;--warn:#E8B13C;--bad:#E4574F;--blue:#7FA7E8}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -100px,#10131c 0%,var(--bg) 60%);color:var(--ink);font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;min-height:100vh;padding:28px 20px}
+.wrap{max-width:1080px;margin:0 auto}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+h1{font-size:22px;letter-spacing:.06em;margin:0;color:var(--ink);font-weight:600}
+h1 .dot{color:var(--gold)}
+.sub{font-size:12px;color:var(--dim);letter-spacing:.04em}
+.src{font-size:11px;color:var(--dim);font-family:ui-monospace,monospace}
+.src b{color:var(--gold);font-weight:600}
+i.src.s{color:var(--good)}i.src.s:hover{color:var(--gold)}
+.hr{height:1px;background:linear-gradient(90deg,transparent,var(--line) 20%,var(--line) 80%,transparent);margin:14px 0 20px}
+.gauge{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 22px;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);display:flex;align-items:center;gap:26px;flex-wrap:wrap}
+.gauge .num{font-size:64px;font-weight:700;line-height:1;letter-spacing:-.01em}
+.gauge .num small{font-size:26px;color:var(--dim);font-weight:500}
+.gauge .info{flex:1;min-width:220px}
+.gauge .lab{font-size:13px;letter-spacing:.08em;margin-top:4px}
+.gauge .subb{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.6}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:4px 11px;background:#10131c}
+.chip b{color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.card h2{margin:0 0 12px;font-size:11px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--dim);gap:10px;padding:3px 0}
+.row .k{white-space:nowrap}.row .v{color:var(--ink);font-weight:600}
+.bar{height:6px;background:#1a1f2e;border-radius:6px;overflow:hidden;margin:4px 0 9px}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--gold)}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pill{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 9px;background:#10131c}
+.pill b{color:var(--ink);font-weight:600}
+.pill.good{border-color:var(--good);color:var(--good)}
+.warn{color:var(--warn);border-color:var(--warn)}
+footer{margin-top:22px;font-size:11px;color:var(--dim);text-align:center;letter-spacing:.06em;opacity:.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>◉ CIVIC ANALYT<span class="dot">I</span>CS</h1>
+      <div class="sub">material economy of the civilization · four rails → composite production index</div></div>
+    <div><span class="src" id="src">OFFLINE</span></div>
+  </header>
+  <div class="hr"></div>
+
+  <div class="gauge">
+    <div class="num" id="score">—</div>
+    <div class="info">
+      <div class="lab" id="lbl">awaiting live feed…</div>
+      <div class="subb">weighted composite: building economy 35 · civic rail 20 · colony census 20 · account sprawl 25</div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h2>Building economy</h2><div id="eco"></div></div>
+    <div class="card"><h2>Civic distribution rail</h2><div id="rail"></div></div>
+    <div class="card"><h2>Colony census</h2><div id="census"></div></div>
+    <div class="card"><h2>Account sprawl</h2><div id="sprawl"></div></div>
+  </div>
+
+  <footer>read-only loopback · zero writes · zero egress · refresh 5s</footer>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\/home\/[^\s"&<>]*/g,'[local-path]').replace(/file:\/\/[^\s"&<>]*/g,'[local-file]');
+const CC={good:'var(--good)',warn:'var(--warn)',bad:'var(--bad)'};
+const bandCC={EXPANDING:'var(--good)',SUSTAINED:'var(--gold)',CONTRACTING:'var(--warn)',INHIBITED:'var(--bad)'};
+
+function asList(x){return Array.isArray(x)?x:[];}
+function num(x){const n=Number(x);return Number.isFinite(n)?n:0;}
+function ranked(o,lim){return Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,lim||Infinity);}
+
+function buildingEconomy(b){
+  const lvl={},cat={};let sum=0,max=0,adytum=0,initLog=0,dailyOut=0;
+  for(const x of b){const l=num(x.level);sum+=l;if(l>max)max=l;lvl[l]=(lvl[l]||0)+1;
+    cat[x.category||'unclassified']=(cat[x.category||'unclassified']||0)+1;
+    const st=x.stats||{};adytum+=num(st.adytumCycles);initLog+=num(st.initiationsLogged);dailyOut+=num(st.dailyOutput);}
+  return {total:b.length,levelsSum:sum,avgLevel:b.length?Math.round(sum/b.length*10)/10:0,maxLevel:max,
+    legendaryCount:b.filter(x=>num(x.level)===max&&max>0).length,
+    levelHist:ranked(lvl),categoryMix:ranked(cat,8),
+    stats:{adytumCycles:adytum,initiationsLogged:initLog,dailyOutput:dailyOut}};
+}
+function distributionRail(d){
+  const team=asList(d.team),posts=asList(d.posts),place={},owner={};let pull=0;
+  for(const p of posts){place[p.place||'web']=(place[p.place||'web']||0)+1;
+    const o=p.ownerId||p.ownerName||p.id||'—';owner[o]=(owner[o]||0)+1;
+    if(/SHOW|LAUNCH|START|UP|INTRO|POST/i.test(String(p.title||p.action||p.body||'')))pull++;}
+  return {teamCount:team.length,postCount:posts.length,pullCount:pull,
+    placeMix:ranked(place,8),ownerMix:ranked(owner,6),activeOwners:Object.keys(owner).length};
+}
+function colonyCensus(cols){
+  const lvl={},focus={},named=[];let pop=0,max=0;
+  for(const c of cols){const p=num(c.population);pop+=p;const l=num(c.level);if(l>max)max=l;
+    lvl[l]=(lvl[l]||0)+1;focus[String(c.focus||'frontier').split(',')[0].trim()]=(focus[String(c.focus||'frontier').split(',')[0].trim()]||0)+1;
+    named.push([String(c.name||c.id||'colony'),p]);}
+  named.sort((a,b)=>b[1]-a[1]);
+  return {total:cols.length,totalPopulation:pop,avgPop:cols.length?Math.round(pop/cols.length*10)/10:0,
+    maxLevel:max,levelHist:ranked(lvl),focusMix:ranked(focus,5),namedCols:named.slice(0,4)};
+}
+function accountSprawl(acc){
+  const svc={};let secured=0;
+  for(const a of acc){if(a.hasPassword===true||a.hasPassword==='true'||String(a.hasPassword||'').toLowerCase()==='yes')secured++;
+    const s=String(a.service||a.platform||'other').trim()||'other';svc[s]=(svc[s]||0)+1;}
+  const top=ranked(svc,8);
+  return {total:acc.length,securedCount:secured,
+    securedRatio:acc.length?Math.round(secured/acc.length*100):0,
+    serviceMix:top,topService:top[0]?top[0][0]:'—'};
+}
+function civicIndex(e,r,c,s){
+  const eB=e.total?Math.min(100,Math.round(20*e.levelsSum/Math.max(1,e.total)+e.maxLevel*4)):0;
+  const rB=r.postCount?Math.min(100,Math.round(r.activeOwners*8+r.pullCount*4)):0;
+  const sN=Math.max(0,Math.min(1,1-(s.serviceMix.length-1)/40));
+  const sB=Math.round(90*sN+10*s.securedRatio/100);
+  const cB=c.total?Math.min(100,Math.round(40*c.totalPopulation/Math.max(1,c.maxLevel*20)+c.total*3)):0;
+  return Math.max(0,Math.min(100,Math.round(0.35*eB+0.20*rB+0.20*cB+0.25*sB)));
+}
+function bandOf(idx){return idx>=70?'EXPANDING':idx>=45?'SUSTAINED':idx>=25?'CONTRACTING':'INHIBITED';}
+
+function compute(s){
+  const buildings=asList(s.buildings).filter(x=>x&&typeof x==='object');
+  const distrib=(s.distribution||{});
+  const lin=(s.lineage||{});
+  const cols=asList(lin.colonies).filter(x=>x&&typeof x==='object');
+  const acc=asList(s.accounts).filter(x=>x&&typeof x==='object');
+  const economy=buildingEconomy(buildings);
+  const rail=distributionRail({team:asList(distrib.team),posts:asList(distrib.posts)});
+  const census=colonyCensus(cols);
+  const sprawl=accountSprawl(acc);
+  const index=civicIndex(economy,rail,census,sprawl);
+  return {economy,rail,census,sprawl,index,band:bandOf(index)};
+}
+
+function renderRow(k,v,c){const cc=c||'inherit';return '<div class="row"><span class="k">'+esc(k)+'</span><span class="v" style="color:'+cc+'">'+esc(v)+'</span></div>';}
+function bars(entries,limit){
+  if(!entries||!entries.length)return '<div class="row"><span class="k">—</span></div>';
+  const mx=entries[0][1]||1;
+  return entries.slice(0,limit||6).map(([k,v])=>{
+    const w=Math.round(100*v/mx);
+    return '<div class="row"><span class="k">'+esc(k)+'</span><span class="v">'+v+'</span></div>'
+      +'<div class="bar" style="margin-top:-2px"><i style="width:'+w+'%"></i></div>';
+  }).join('');
+}
+
+function render(a){
+  const sc=$('score');
+  sc.innerHTML=a.index+'<small>/100</small>';
+  sc.style.color=bandCC[a.band]||'var(--ink)';
+  $('lbl').textContent=a.band+' · civic production state';
+  $('lbl').style.color=bandCC[a.band]||'var(--ink)';
+  $('chips').innerHTML=
+    '<span class="chip"><b>'+a.economy.total+'</b> builds · lv <b>'+a.economy.avgLevel+'</b></span>'
+    +'<span class="chip"><b>'+a.rail.postCount+'</b> posts · <b>'+a.rail.activeOwners+'</b> voices</span>'
+    +'<span class="chip"><b>'+a.census.total+'</b> colonies · pop <b>'+a.census.totalPopulation+'</b></span>'
+    +'<span class="chip"><b>'+a.sprawl.total+'</b> accounts · <b>'+a.sprawl.securedRatio+'%</b> secured</span>';
+
+  const e=a.economy;
+  $('eco').innerHTML=
+    renderRow('Structures',e.total)
+    +renderRow('Lv sum / legendary',e.levelsSum+' / '+e.legendaryCount)
+    +renderRow('Adytum cycles',e.stats.adytumCycles)
+    +renderRow('Initiations logged',e.stats.initiationsLogged)
+    +renderRow('Daily output',e.stats.dailyOutput)
+    +'<div class="pills">'+e.categoryMix.slice(0,4).map(([k,v])=>'<span class="pill"><b>'+esc(k)+'</b> ×'+v+'</span>').join('')+'</div>';
+
+  const r=a.rail;
+  $('rail').innerHTML=
+    renderRow('Outreach team',r.teamCount)
+    +renderRow('Active posters',r.activeOwners)
+    +renderRow('Launch/pull signals',r.pullCount)
+    +'<div class="pills">'+r.placeMix.slice(0,5).map(([k,v])=>'<span class="pill"><b>'+esc(k)+'</b> ×'+v+'</span>').join('')+'</div>';
+
+  const c=a.census;
+  $('census').innerHTML=
+    renderRow('Colonies',c.total)
+    +renderRow('Population / avg',c.totalPopulation+' / '+c.avgPop)
+    +renderRow('Infrastructure height','Lv '+c.maxLevel)
+    +'<div class="pills">'+c.namedCols.map(([k,v])=>'<span class="pill"><b>'+esc(k)+'</b> '+v+'</span>').join('')+'</div>';
+
+  const s=a.sprawl;
+  $('sprawl').innerHTML=
+    renderRow('Linked accounts',s.total)
+    +renderRow('Password-protected',s.securedCount+' ('+s.securedRatio+'%)')
+    +renderRow('Top exposure',s.topService)
+    +bars(s.serviceMix,6);
+}
+
+async function poll(){
+  try{
+    const st=await fetch('/api/status',{signal:AbortSignal.timeout(10000)}).then(r=>r.json());
+    render(compute(st));
+    const src=$('src');src.className='src s';src.innerHTML='<b>LIVE</b> · '+new Date().toLocaleTimeString('en-US');
+  }catch(e){
+    const src=$('src');src.className='src';
+    src.textContent='OFFLINE — waiting on /api/status';
+  }
+}
+poll();setInterval(poll,5000);
+</script>
+</body>
+</html>

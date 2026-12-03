@@ -116,4 +116,86 @@ function senderFromKey(key) {
   return key === 'sys' ? 'SYSTEM' : key;
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { buildTimeline, toMs };
+/**
+ * buildRhythmMatrix(msgs, opts) -> per-agent × time-bucket banded activity matrix.
+ * Read-only: buckets an array of {sender, timestamp} into `cols` equal bands over
+ * the observed span (clamped to [10s, 60min]) so the matrix renders real data even
+ * on a short rolling window. No DOM, no fetch — Node-testable.
+ *
+ * msgs: [{sender, timestamp (ISO or epoch ms)}]
+ * opts: { now = Date.now(), cols = 12, minSpanMs = 10000, maxSpanMs = 3600000 }
+ * returns { cols, spanMs, bucketMs, nowMs, minTsMs, maxTsMs,
+ *           rows: [{key, name, total, cells:[n...]}],  // sorted by total desc
+ *           summary: {events, agents, spanMin, bucketSec, peakPerCell} }
+ */
+function buildRhythmMatrix(msgs, opts) {
+  const o = opts || {};
+  const now = Number(o.now) || Date.now();
+  const cols = Math.max(2, Math.min(24, Math.floor(Number(o.cols) || 12)));
+  const minSpan = Math.max(1000, Number(o.minSpanMs) || 10000);
+  const maxSpan = Math.max(minSpan, Number(o.maxSpanMs) || 3600000);
+
+  const list = Array.isArray(msgs) ? msgs : [];
+  const timed = list
+    .filter((m) => m && typeof m === 'object')
+    .map((m) => {
+      const ts = toMs(m.timestamp);
+      return { key: String(m.sender || 'sys').toLowerCase(), name: String(m.sender || 'sys'), ts };
+    })
+    .filter((m) => m.ts > 0);
+
+  if (timed.length === 0) {
+    return { cols, spanMs: 0, bucketMs: 0, nowMs: now, minTsMs: 0, maxTsMs: 0, rows: [], summary: { events: 0, agents: 0, spanMin: 0, bucketSec: 0, peakPerCell: 0 } };
+  }
+
+  const tsVals = timed.map((m) => m.ts);
+  let minTs = Math.min.apply(null, tsVals);
+  let maxTs = Math.max.apply(null, tsVals);
+  let span = maxTs - minTs;
+  if (span < minSpan) { // too few events: center the fine window on the newest signal
+    const back = maxTs - minSpan;
+    minTs = back < 0 ? 0 : back;
+    maxTs = maxTs;
+    span = maxTs - minTs;
+  }
+  if (span > maxSpan) { // cap historic depth; drop nothing, oldest band absorbs overflow
+    minTs = maxTs - maxSpan;
+    span = maxSpan;
+  }
+  span = Math.max(span, minSpan);
+  const bucketMs = span / cols;
+
+  const byAgent = new Map();
+  for (const m of timed) {
+    const relBand = Math.max(0, Math.min(cols - 1, Math.floor((m.ts - minTs) / bucketMs)));
+    if (!byAgent.has(m.key)) {
+      const cells = new Array(cols).fill(0);
+      byAgent.set(m.key, { key: m.key, name: m.name, total: 0, cells });
+    }
+    const rec = byAgent.get(m.key);
+    rec.cells[relBand]++;
+    rec.total++;
+  }
+
+  const rows = Array.from(byAgent.values()).sort((a, b) => b.total - a.total);
+  const peak = rows.length ? Math.max.apply(null, rows.map((r) => Math.max.apply(null, r.cells))) : 0;
+
+  return {
+    cols,
+    spanMs: span,
+    bucketMs,
+    nowMs: now,
+    minTsMs: minTs,
+    maxTsMs: maxTs,
+    rows,
+    summary: {
+      events: timed.length,
+      agents: rows.length,
+      spanMin: Number((span / 60000).toFixed(2)),
+      bucketSec: Math.round(bucketMs / 1000),
+      peakPerCell: peak
+    }
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { buildTimeline, toMs, buildRhythmMatrix };

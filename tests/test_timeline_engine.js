@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { buildTimeline, toMs } = require('../public/timeline_engine.js');
+const { buildTimeline, toMs, buildRhythmMatrix } = require('../public/timeline_engine.js');
 
 const NOW = Date.parse('2026-12-02T14:00:00Z');
 
@@ -95,4 +95,44 @@ test('event ageSec computed per event', () => {
     { id: 'm1', sender: 'sys', text: 'hi', type: 'system', timestamp: '2026-12-02T13:59:50Z' }
   ]), { now: NOW });
   assert.equal(t.agents[0].events[0].ageSec, 10);
+});
+
+test('buildRhythmMatrix buckets events into per-agent × time bands', () => {
+  const base = Date.parse('2026-12-02T14:00:00Z');
+  // 6 agents, each with one message spread across ~12s, cols=6
+  const msgs = ['Korrin', 'Veyra', 'Libra', 'Rook', 'Mira', 'Jax'].map((s, i) => ({
+    sender: s, timestamp: new Date(base + i * 2500).toISOString()
+  }));
+  const m = buildRhythmMatrix(msgs, { now: NOW, cols: 6 });
+  assert.equal(m.cols, 6);
+  assert.equal(m.rows.length, 6);
+  assert.equal(m.summary.events, 6);
+  assert.equal(m.summary.agents, 6);
+  // each agent lands in its own band (2.5s apart over a 12.5s span, 6 cols)
+  assert.equal(m.rows[0].cells.length, 6);
+  assert.equal(m.rows.reduce((a, r) => a + r.total, 0), 6);
+  assert.equal(m.summary.peakPerCell >= 1, true);
+});
+
+test('buildRhythmMatrix sanitizes malformed inputs', () => {
+  const m = buildRhythmMatrix(null, { now: NOW });
+  assert.equal(m.rows.length, 0);
+  assert.equal(m.summary.events, 0);
+  const m2 = buildRhythmMatrix([null, 42, { text: 'x' }, { sender: 'Korrin', timestamp: 'boom' }], { now: NOW });
+  assert.equal(m2.rows.length, 0); // only the parseable {sender,ts} row would count; boom is unparseable
+});
+
+test('buildRhythmMatrix sorts rows by total desc', () => {
+  const a = Date.parse('2026-12-02T13:59:40Z');
+  const msgs = [
+    { sender: 'Chatty', timestamp: new Date(a).toISOString() },
+    { sender: 'Chatty', timestamp: new Date(a + 1000).toISOString() },
+    { sender: 'Chatty', timestamp: new Date(a + 2000).toISOString() },
+    { sender: 'Quiet', timestamp: new Date(a + 3000).toISOString() }
+  ];
+  const m = buildRhythmMatrix(msgs, { now: NOW, cols: 4 });
+  assert.equal(m.rows[0].name, 'Chatty');
+  assert.equal(m.rows[0].total, 3);
+  assert.equal(m.rows[1].name, 'Quiet');
+  assert.equal(m.rows[1].total, 1);
 });
