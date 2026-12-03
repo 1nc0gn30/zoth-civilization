@@ -70,11 +70,15 @@ def test_civics_controls_snapshot_and_poll():
     # Poll-interval selector persisted client-side only
     assert 'id="pollSel"' in html
     assert "zoth.civics.pollMs" in html
-    # Copy-JSON-snapshot button wired to clipboard, zero egress
+    # Copy-JSON-snapshot button wired to clipboard, zero egress.
+    # Clipboard is delegated to civics_clipboard.js (injectable, unit-tested),
+    # so HTML must load the helper and call copySnapshotText, not embed the API.
     assert 'id="snapBtn"' in html
     assert "copySnapshot" in html
     assert "lastSnapshot" in html
-    assert "navigator.clipboard" in html
+    assert "civics_clipboard.js" in html
+    assert "copySnapshotText" in html
+    # The clipboard helper stays client-side only in its own file (no network).
     # No new network writes: only the pre-existing loopback GETs
     assert "fetch(" in html
     assert html.count("fetch(") == 1
