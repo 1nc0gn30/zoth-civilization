@@ -390,6 +390,23 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Read-only Pantheon vitality matrix: fuses each agent's initiative, prana,
+  // seniority and meditation-freshness (from the activity board) into a single
+  // 0-100 composite VITALITY score, and flags low-prana / stale-meditation
+  // agents as NEEDS REST. Pure computation from one snapshot. No writes.
+  if (pathname === '/api/pantheon-vitality' && req.method === 'GET') {
+    try {
+      const vitality = require('./public/pantheon_vitality_engine.js');
+      const v = vitality.buildPantheonVitality(engine.getSnapshot());
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify(v));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(safeStringify({ error: 'pantheon-vitality unavailable: ' + (e && e.message) }));
+    }
+    return;
+  }
+
   if ((pathname === '/api/adytum' || pathname === '/api/adytum/status') && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(safeStringify({
