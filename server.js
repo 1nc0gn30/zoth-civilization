@@ -441,6 +441,24 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Read-only Pantheon Dynasty & Conclave civic analytics: fuses the lineage
+  // (generation/cadre/state mix, top initiative, sibling breadth) with the
+  // requisition consensus board (status/urgency/category mix, top consensus,
+  // approved & resolved ratios) from ONE snapshot via the tested
+  // dynasty_conclave_engine. Pure computation, zero writes, zero egress.
+  if (pathname === '/api/pantheon-conclave' && req.method === 'GET') {
+    try {
+      const conclave = require('./public/dynasty_conclave_engine.js');
+      const c = conclave.buildDynastyConclave(engine.getSnapshot());
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify(c));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(safeStringify({ error: 'pantheon-conclave unavailable: ' + (e && e.message) }));
+    }
+    return;
+  }
+
   if ((pathname === '/api/adytum' || pathname === '/api/adytum/status') && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(safeStringify({
