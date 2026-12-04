@@ -407,6 +407,22 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Read-only Pantheon agent timeline: per-member Sovereign progression from one
+  // snapshot — keys mastered (adytumGrasp), meditative sits, mental-reflection
+  // cycle count, seniority and operational epoch. Pure computation, no writes.
+  if (pathname === '/api/pantheon-timeline' && req.method === 'GET') {
+    try {
+      const timeline = require('./public/pantheon_timeline_engine.js');
+      const t = timeline.buildPantheonTimeline(engine.getSnapshot());
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify(t));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(safeStringify({ error: 'pantheon-timeline unavailable: ' + (e && e.message) }));
+    }
+    return;
+  }
+
   if ((pathname === '/api/adytum' || pathname === '/api/adytum/status') && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(safeStringify({
