@@ -459,6 +459,23 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Read-only Sovereign Health Composite (Vigilance Score): per-cadre posture,
+  // 0-100 civic-health score with a per-axis ledger, event velocity, snapshot
+  // freshness, subconscious depth and treasury progress from ONE snapshot via
+  // the tested vigilance_engine. Pure computation, zero writes, zero egress.
+  if (pathname === '/api/pantheon-vigilance' && req.method === 'GET') {
+    try {
+      const vig = require('./public/vigilance_engine.js');
+      const v = vig.buildVigilance(engine.getSnapshot());
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify(v));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(safeStringify({ error: 'pantheon-vigilance unavailable: ' + (e && e.message) }));
+    }
+    return;
+  }
+
   if ((pathname === '/api/adytum' || pathname === '/api/adytum/status') && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(safeStringify({
