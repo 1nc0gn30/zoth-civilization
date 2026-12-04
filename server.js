@@ -423,6 +423,24 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Read-only Pantheon Sovereign key-cycle & stewardship: records where each
+  // member currently stands on the 22-key Hermetic cycle (adytumKey 0..21) and
+  // which sovereign building they steward, fused with primary craft-domain —
+  // the position lens the activity/cohesion/vitality/progression boards omit.
+  // Pure computation from one snapshot. No writes, no egress.
+  if (pathname === '/api/pantheon-keycycle' && req.method === 'GET') {
+    try {
+      const keycycle = require('./public/pantheon_keycycle_engine.js');
+      const k = keycycle.buildKeycycle(engine.getSnapshot());
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify(k));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(safeStringify({ error: 'pantheon-keycycle unavailable: ' + (e && e.message) }));
+    }
+    return;
+  }
+
   if ((pathname === '/api/adytum' || pathname === '/api/adytum/status') && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(safeStringify({
