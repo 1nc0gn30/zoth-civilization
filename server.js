@@ -476,10 +476,27 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if ((pathname === '/api/adytum' || pathname === '/api/adytum/status') && req.method === 'GET') {
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(safeStringify({
-      adytumCycleCount: engine.state.completedAdytumCycles || (engine.hermeticObserver ? engine.hermeticObserver.totalCycles : 0),
+  // Read-only Hermetic Rite Analytics: aggregates the mental-reflection
+    // economy of the Pantheon — rite totals, 22-key coverage, principle audit,
+    // cadre devotion and a recent reflection feed — from ONE snapshot via the
+    // tested hermetic_rite_engine. Pure computation, zero writes, zero egress.
+    if (pathname === '/api/hermetic-rite' && req.method === 'GET') {
+      try {
+        const rite = require('./public/hermetic_rite_engine.js');
+        const r = rite.buildHermeticRite(engine.getSnapshot());
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(safeStringify(r));
+      } catch (e) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(safeStringify({ error: 'hermetic-rite unavailable: ' + (e && e.message) }));
+      }
+      return;
+    }
+
+    if ((pathname === '/api/adytum' || pathname === '/api/adytum/status') && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify({
+        adytumCycleCount: engine.state.completedAdytumCycles || (engine.hermeticObserver ? engine.hermeticObserver.totalCycles : 0),
       observationalCycles: engine.state.observationalAdytumCycles || (engine.hermeticObserver ? engine.hermeticObserver.totalCycles : 0),
       recentReflections: engine.hermeticObserver ? engine.hermeticObserver.getRecentReflections(30) : [],
       observer: engine.hermeticObserver ? engine.hermeticObserver.getSnapshot() : null
@@ -516,6 +533,42 @@ const server = http.createServer((req, res) => {
         fact: fact.fact
       }))
     }));
+    return;
+  }
+
+  // Read-only Research Desk civic analytics: the knowledge economy of the
+  // civilization — source mix, tag breadth, reader attribution, knowledge
+  // velocity and a composite knowledge index from the Thoth & Seshat desk
+  // payload via the tested research_desk_engine. Pure computation, zero
+  // writes, zero egress.
+  if (pathname === '/api/pantheon-research' && req.method === 'GET') {
+    try {
+      const rd = require('./public/research_desk_engine.js');
+      const note = engine.researchDesk ? engine.researchDesk.publicNote() : { count: 0, reader: '', latest: [] };
+      const facts = engine.researchDesk && engine.researchDesk.data && Array.isArray(engine.researchDesk.data.facts)
+        ? engine.researchDesk.data.facts.slice(-40)
+        : [];
+      const payload = {
+        count: note.count,
+        reader: note.reader,
+        latest: note.latest,
+        facts: facts.map((fact) => ({
+          id: fact.id,
+          at: fact.at,
+          source: fact.source,
+          url: fact.url,
+          from: fact.from,
+          tags: fact.tags,
+          fact: fact.fact
+        }))
+      };
+      const r = rd.buildResearchDesk(payload);
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify(r));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(safeStringify({ error: 'pantheon-research unavailable: ' + (e && e.message) }));
+    }
     return;
   }
 
