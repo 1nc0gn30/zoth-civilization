@@ -357,10 +357,28 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Read-only Pantheon execution-activity board: every agent's live running
-  // telemetry (conscious action/tool/state-class + activity recency) from one
-  // snapshot. Pure computation, zero writes, zero egress.
-  if (pathname === '/api/pantheon-activity' && req.method === 'GET') {
+  // Read-only Civic Treasury & Vaelor Ledger: the civilization's economic &
+  // on-chain rail — treasury goal progress, SOL/BTC/Stripe holdings, sync
+  // health, monetized apps, Vaelor PoUW chain, and imperator governance —
+  // computed from ONE /api/status snapshot via the tested civic_treasury_engine.
+  // Pure computation, zero writes, zero egress.
+  if (pathname === '/api/civic-treasury' && req.method === 'GET') {
+    try {
+      const treasury = require('./public/civic_treasury_engine.js');
+      const t = treasury.buildCivicTreasury(engine.getSnapshot());
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(safeStringify(t));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(safeStringify({ error: 'civic-treasury unavailable: ' + (e && e.message) }));
+    }
+    return;
+  }
+
+    // Read-only Pantheon execution-activity board: every agent's live running
+    // telemetry (conscious action/tool/state-class + activity recency) from one
+    // snapshot. Pure computation, zero writes, zero egress.
+    if (pathname === '/api/pantheon-activity' && req.method === 'GET') {
     try {
       const engine_ = require('./public/pantheon_activity_engine.js');
       const board = engine_.buildPantheonActivity(engine.getSnapshot());
