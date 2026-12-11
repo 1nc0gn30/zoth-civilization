@@ -2,73 +2,26 @@
   <img src="assets/hero-banner.svg" alt="Zoth Civilization Architecture Banner" width="100%" />
 </div>
 
-# Zoth Civilization (`zoth-civilization`)
+<h1 align="center">Zoth Civilization</h1>
 
-`zoth-civilization` is a zero-runtime-dependency Node.js multi-agent simulation, 3D orbital and 16-bit pixel world, Living Mind cognitive graph, and B.O.T.A. Adytum Hermetic path engine (Keys 0 to 21) running on loopback port `127.0.0.1:9393`.
+<p align="center">Zero-dependency Node.js multi-agent simulation: 3D orbital world, 16-bit pixel world, Living Mind graph, and Adytum Hermetic path engine (Keys 0–21) on <code>127.0.0.1:9393</code>.</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License: MIT" />
+  <img src="https://img.shields.io/badge/node-%3E%3D18-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node 18+" />
+  <img src="https://img.shields.io/badge/version-1.0.0-blue?style=flat-square" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/badge/port-9393-lightgrey?style=flat-square" alt="Port 9393" />
+</p>
+
+| Agents | Adytum Keys | Daemon | Runtime npm deps |
+| --- | --- | --- | --- |
+| 21 Pantheon (+ keepers) | 22 (Keys 0–21) | `http://127.0.0.1:9393` | 0 (`node server.js`) |
 
 - **Zoth Studio v2 Dossier**: [https://zoth.nullai.tech/tools/zoth-civilization](https://zoth.nullai.tech/tools/zoth-civilization)
 - **Standalone Loopback Daemon**: `http://127.0.0.1:9393`
 - **Support Development**: [https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X](https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X)
 
----
-
-## Overview
-
-`zoth-civilization` maps real-world engineering artifacts in a local workspace (`WORKSPACE_ROOT`, defaulting to `~/NullAITech`) to persistent buildings, colonies, and deliberative rituals inhabited by the 21 Pantheon agents (plus station keepers and subagent lineages).
-
-Core view modes and subsystems:
-- **3D Orbital Planet, Colony Flyovers & Surface Walk POV (`public/sphere_world.js`, `public/interplanetary_system.js`)**: WebGL planet view, surface exploration camera, proximity agent speech bubbles, and orbital moon telemetry ring.
-- **16-Bit Top-Down Pixel World (`public/app.js`, `public/civ_gameplay_engine.js`)**: Animated sprite agents, cadence-driven collaboration, building upgrades, and click-to-inspect agent ledgers.
-- **The Adytum Hermetic Path (`engine/adytum_rite.js`, `data/adytum_keys.json`)**: Sequential cyclic contemplation across Keys `0` (`The Fool`, Aleph) through `21` (`The World`, Tav), coupling subconscious pattern distillation (`GET /api/subconscious`) with structured planning questions before task execution.
-- **Living Mind Graph (`engine/mind_engine.js`)**: Append-only episodic memory ledgers, working-set caches, and relational mind graphs (`GET /api/mind`, `GET /api/mind/graph`), keeping runtime state strictly untracked inside `data/minds/`.
-- **OBS Stream Overlay (`public/civ_pass2.js`)**: Dedicated 1920x1080 broadcast source at `http://127.0.0.1:9393/?overlay=1` (`&map=big`, `&view=surface`, `&mute=1`, `&transparent=1`; toggle in-tab via `Shift+O`).
-
----
-
-## Hermes Agent & DeepSeek-Flash Onboarding
-
-`zoth-civilization` runs offline out of the box using deterministic sandbox heuristics, and upgrades to live low-latency LLM dialogue via **Nous Research Hermes Agent** and **DeepSeek-Flash**:
-
-1. **In-Browser BYOK Sign-In (`public/zoth_game_intro.js`)**:
-   - Press `I` inside `http://127.0.0.1:9393` (or open the AI Sign-In drawer from the intro bar) and select **Hermes Agent x DeepSeek Flash** (`hermes_deepseek_flash`).
-   - Supported model presets include `deepseek/deepseek-v4-flash-0731`, `deepseek/deepseek-chat-v3-0324`, `deepseek-chat`, and `nousresearch/hermes-3-llama-3.1-70b` (plus `Hermes-3-Llama-3.1-405B` via `inference-api.nousresearch.com`).
-   - Requests route through `POST /api/llm/proxy` (`server.js`), an allowlisted stateless CORS forwarder (`openrouter.ai`, `api.nousresearch.com`, `api.deepseek.com`, `api.openai.com`, `api.anthropic.com`, `127.0.0.1`) that stores zero API keys on disk.
-2. **Hermes Agent CLI Integration**:
-   ```bash
-   hermes --model deepseek/deepseek-v4-flash-0731
-   ```
-3. **Local Ollama / Hermes-3 Voice-in-World (`engine/local_talk.js`)**:
-   - For 100% air-gapped dialogue (`POST /api/subconscious/influence`), `local_talk.js` queries `http://127.0.0.1:11434/api/chat` using `ZOTH_TALK_MODEL` (default `hermes3-teknium:latest`, configurable to `hermes3:8b` or `deepseek-r1:8b`). Warm the model via `POST /api/talk/warm`.
-
----
-
-## Architecture
-
-| Component | Path | Responsibility |
-| :--- | :--- | :--- |
-| HTTP & SSE Daemon | `server.js` | Zero-npm-dependency Node.js server on `127.0.0.1:9393` with gzip static serving, SSE (`/api/stream`), and `/api/*` routes |
-| Simulation Core | `engine/simulation.js`, `workflow_engine.js` | Tick clock, workspace building mapper, elections, decrees, and subconscious distillation |
-| Living Mind Engine | `engine/mind_engine.js`, `agent_ledger.js` | Episodic agent memories, working sets, and graph edges (`data/minds/`, gitignored) |
-| Local Dialogue & TTS | `engine/local_talk.js`, `voice.js` | Ollama `hermes3-teknium:latest` one-sentence dialogue + thermal-guarded Kokoro ONNX TTS (`<55C` ceiling) |
-| Zero-Leak Secret Guard | `engine/secret_scanner.js` | Pre-commit and CI scanner blocking live keys, PEM blocks, and runtime state dumps |
-| CLI & Braille TUI | `bin/zoth-civ`, `bin/zoth-civilization-tui` | CLI status/reflection client, daemon launcher, and ZothOS v3.4.0 `U+2800` Braille TUI |
-| Static Seed Data | `data/*.json`, `public/seed/*.json` | Versioned read-only definitions (`pantheon_agents.json`, `adytum_keys.json`, `civilization_buildings.json`); all personal play history (`data/civilization_state.json`, `data/meditations/`, `data/minds/`) is gitignored |
-
-### The 21 Core Pantheon Agents
-
-| Cadre | Agents |
-| :--- | :--- |
-| `Architects` (6) | `AZOTH`, `NEXUS`, `VIGIL`, `MERCURY`, `GHOSTBYTE`, `ATHENA` |
-| `Code` (4) | `CHRONOS`, `DRACO`, `IGNIS`, `KAI` |
-| `Security` (4) | `LYCAN`, `ONYX`, `SCORPIUS`, `PIXEL-SHIBA` |
-| `Creative` (3) | `KITSUNE`, `LEVIATHAN`, `AQUILA` |
-| `Swarm` (4) | `KRAKEN`, `AETHER`, `PIXEL-NEKO`, `RADICAL-MINION` |
-
----
-
-## Quickstart & Local Daemon Operation
-
-Clone the repository and start the standalone Node.js daemon (Node.js 18+, zero `npm install` runtime packages required):
+## 30-Second Quickstart
 
 ```bash
 git clone https://github.com/1nc0gn30/zoth-civilization.git
@@ -81,61 +34,85 @@ cp .env.example .env.sovereign
 npm start
 ```
 
-Open `http://127.0.0.1:9393` in any modern browser. If port `9393` is already bound by an active daemon instance, `startServer()` detects `EADDRINUSE` cleanly without clobbering live simulation state.
+Open `http://127.0.0.1:9393` in a browser. If port `9393` is bound, `startServer()` reports `EADDRINUSE` without clobbering live simulation state.
 
----
-
-## CLI Usage
-
-```bash
-# Check daemon status, day/hour, total ticks, and completed Adytum cycles
-./bin/zoth-civ status
-./bin/zoth-civ --json
-
-# Retrieve recent Pantheon agent reflections
-./bin/zoth-civ reflections
-
-# Start the daemon on a custom port (with Kokoro thermal guard active)
-./bin/zoth-civ serve --port 9393
+```mermaid
+flowchart LR
+    Browser["Browser / OBS overlay"] --> Server["server.js :9393\nstatic + SSE /api/stream"]
+    CLI["bin/zoth-civ\nstatus, reflections, serve"] --> Server
+    Server --> Sim["engine/simulation.js\nticks, buildings, elections"]
+    Server --> Mind["engine/mind_engine.js\ndata/minds/ (gitignored)"]
+    Server --> Adytum["engine/adytum_rite.js\ndata/adytum_keys.json (Keys 0-21)"]
+    Server --> Proxy["POST /api/llm/proxy\nallowlisted forwarder"]
 ```
 
-On ZothOS v3.4.0, `zoth-civilization` (alias `zoth-civ`) and `zoth-civilization-tui` are pre-linked in `/usr/local/bin/`:
+## What It Does
 
-```bash
-zoth-civilization --help
-zoth-civilization --json
-zoth-civilization-tui --status
-```
+`zoth-civilization` maps workspace artifacts (`WORKSPACE_ROOT`, default `~/NullAITech`) to buildings, colonies, and deliberation rituals inhabited by the 21 Pantheon agents.
 
----
+- **3D Orbital Planet, Colony Flyovers & Surface Walk POV** (`public/sphere_world.js`, `public/interplanetary_system.js`): WebGL planet view, surface camera, proximity speech bubbles, orbital moon telemetry ring.
+- **16-Bit Top-Down Pixel World** (`public/app.js`, `public/civ_gameplay_engine.js`): Sprite agents, cadence-driven collaboration, building upgrades, click-to-inspect ledgers.
+- **The Adytum Hermetic Path** (`engine/adytum_rite.js`, `data/adytum_keys.json`): Cyclic contemplation across Keys `0` (`The Fool`, Aleph) through `21` (`The World`, Tav); pairs `GET /api/subconscious` distillation with planning questions before task execution.
+- **Living Mind Graph** (`engine/mind_engine.js`): Append-only episodic ledgers, working-set caches, relational graphs (`GET /api/mind`, `GET /api/mind/graph`); runtime state stays untracked in `data/minds/`.
+- **OBS Stream Overlay** (`public/civ_pass2.js`): 1920x1080 source at `http://127.0.0.1:9393/?overlay=1` (`&map=big`, `&view=surface`, `&mute=1`, `&transparent=1`; toggle in-tab via `Shift+O`).
 
-## REST & SSE Endpoints
+## Hermes Agent & DeepSeek-Flash Onboarding
 
-| Method | Path | Description |
+Runs offline with deterministic heuristics; upgrades to live dialogue via **Nous Research Hermes Agent** and **DeepSeek-Flash**:
+
+1. **In-Browser BYOK Sign-In** (`public/zoth_game_intro.js`): press `I` inside `http://127.0.0.1:9393` (or open the AI Sign-In drawer) and select **Hermes Agent x DeepSeek Flash** (`hermes_deepseek_flash`). Presets: `deepseek/deepseek-v4-flash-0731`, `deepseek/deepseek-chat-v3-0324`, `deepseek-chat`, `nousresearch/hermes-3-llama-3.1-70b` (plus `Hermes-3-Llama-3.1-405B` via `inference-api.nousresearch.com`). Requests route through `POST /api/llm/proxy` (`server.js`), an allowlisted stateless CORS forwarder (`openrouter.ai`, `api.nousresearch.com`, `api.deepseek.com`, `api.openai.com`, `api.anthropic.com`, `127.0.0.1`) that stores zero API keys on disk.
+2. **Hermes Agent CLI**: `hermes --model deepseek/deepseek-v4-flash-0731`.
+3. **Local Ollama / Hermes-3 Voice-in-World** (`engine/local_talk.js`): for air-gapped dialogue (`POST /api/subconscious/influence`), queries `http://127.0.0.1:11434/api/chat` using `ZOTH_TALK_MODEL` (default `hermes3-teknium:latest`, also `hermes3:8b`, `deepseek-r1:8b`). Warm via `POST /api/talk/warm`.
+
+## Architecture
+
+| Component | Path | Responsibility |
 | :--- | :--- | :--- |
-| `GET` | `/api/system/health` | Process uptime, heap/RSS memory, CPU thermal reading (`55C` guard), voice status, and agent/colony counts |
-| `GET` | `/api/status`, `/api/stats` | Full civilization state (`day`, `hour`, `totalTicks`, `agents`, `buildings`, `tarotKeys`) |
-| `GET` | `/api/stream` | Real-time `text/event-stream` SSE feed of simulation ticks and agent dialogue |
-| `GET` | `/api/adytum`, `/api/adytum/status` | Active Adytum Hermetic Key (`0-21`) progression across agents |
-| `GET` | `/api/reflections` | Recent agent contemplation entries |
-| `GET` | `/api/mind`, `/api/mind/graph`, `/api/mind/roster` | Living Mind episodic working sets, relational graph, and full roster |
-| `GET` | `/api/subconscious` | Distilled subconscious heuristic snapshot |
-| `POST` | `/api/subconscious/influence` | Send an operator conversation line or assignment to `agentId` |
-| `POST` | `/api/control`, `/api/scope` | Pause/resume simulation ticks or update simulation horizon |
-| `POST` | `/api/llm/proxy` | Stateless allowlisted CORS proxy for BYOK Hermes / DeepSeek-Flash / OpenRouter inference |
-| `GET` | `/api/voice/status`, `POST /api/voice/speak` | Kokoro ONNX voice synthesis status and WAV audio generation |
+| HTTP & SSE Daemon | `server.js` | Node.js server on `127.0.0.1:9393` (`process.env.PORT \|\| 9393`); gzip static serving, SSE (`/api/stream`), `/api/*` routes |
+| Simulation Core | `engine/simulation.js`, `workflow_engine.js` | Tick clock, workspace building mapper, elections, decrees, subconscious distillation |
+| Living Mind Engine | `engine/mind_engine.js`, `agent_ledger.js` | Episodic memories, working sets, graph edges (`data/minds/`, gitignored) |
+| Local Dialogue & TTS | `engine/local_talk.js`, `voice.js` | Ollama `hermes3-teknium:latest` one-sentence dialogue + thermal-guarded Kokoro ONNX TTS (`<55C` ceiling) |
+| Zero-Leak Secret Guard | `engine/secret_scanner.js` | Pre-commit and CI scanner blocking live keys, PEM blocks, runtime state dumps |
+| CLI & Braille TUI | `bin/zoth-civ`, `bin/zoth-civilization-tui` | CLI status/reflection client, daemon launcher, ZothOS v3.4.0 `U+2800` Braille TUI |
+| Static Seed Data | `data/*.json`, `public/seed/*.json` | Versioned definitions (`pantheon_agents.json`, `adytum_keys.json`, `civilization_buildings.json`); play history (`data/civilization_state.json`, `data/meditations/`, `data/minds/`) is gitignored |
 
----
+### The 21 Core Pantheon Agents
+
+| Cadre | Agents |
+| :--- | :--- |
+| `Architects` (6) | `AZOTH`, `NEXUS`, `VIGIL`, `MERCURY`, `GHOSTBYTE`, `ATHENA` |
+| `Code` (4) | `CHRONOS`, `DRACO`, `IGNIS`, `KAI` |
+| `Security` (4) | `LYCAN`, `ONYX`, `SCORPIUS`, `PIXEL-SHIBA` |
+| `Creative` (3) | `KITSUNE`, `LEVIATHAN`, `AQUILA` |
+| `Swarm` (4) | `KRAKEN`, `AETHER`, `PIXEL-NEKO`, `RADICAL-MINION` |
+
+## CLI & API
+
+| Form | Command / Route | Purpose |
+| :--- | :--- | :--- |
+| CLI | `./bin/zoth-civ status` | Day/hour, total ticks, completed Adytum cycles |
+| CLI | `./bin/zoth-civ --json` | Same status as JSON |
+| CLI | `./bin/zoth-civ reflections` | Recent Pantheon agent reflections |
+| CLI | `./bin/zoth-civ serve --port 9393` | Start daemon on a custom port (Kokoro thermal guard active) |
+| CLI | `zoth-civilization --help` / `--json` | ZothOS v3.4.0 pre-linked alias in `/usr/local/bin/` |
+| CLI | `zoth-civilization-tui --status` | Braille TUI status |
+| `GET` | `/api/system/health` | Uptime, heap/RSS, CPU thermal (`55C` guard), voice status, agent/colony counts |
+| `GET` | `/api/status`, `/api/stats` | Full state (`day`, `hour`, `totalTicks`, `agents`, `buildings`, `tarotKeys`) |
+| `GET` | `/api/stream` | `text/event-stream` SSE feed of ticks and dialogue |
+| `GET` | `/api/adytum`, `/api/adytum/status` | Active Adytum Key (`0-21`) progression |
+| `GET` | `/api/reflections` | Recent agent contemplation entries |
+| `GET` | `/api/mind`, `/api/mind/graph`, `/api/mind/roster` | Working sets, relational graph, full roster |
+| `GET` | `/api/subconscious` | Distilled subconscious heuristic snapshot |
+| `POST` | `/api/subconscious/influence` | Operator line or assignment to `agentId` |
+| `POST` | `/api/control`, `/api/scope` | Pause/resume ticks, update horizon |
+| `POST` | `/api/llm/proxy` | Stateless allowlisted BYOK inference proxy |
+| `GET` / `POST` | `/api/voice/status`, `/api/voice/speak` | Kokoro ONNX voice status and WAV synthesis |
 
 ## Zoth Studio v2 Integration
 
 Indexed as `zoth-civilization` at [https://zoth.nullai.tech/tools/zoth-civilization](https://zoth.nullai.tech/tools/zoth-civilization) (`http://127.0.0.1:3000/tools/zoth-civilization`), streaming live state from `http://127.0.0.1:9393/api/status` and `/api/stream`.
 
----
-
 ## Testing & Verification
-
-Run syntax verification across all 19 Node.js engine modules, the Ghostbyte zero-leak secret scanner, pytest integration checks, and Gitleaks:
 
 ```bash
 npm test
@@ -143,15 +120,45 @@ python3 -m pytest -q
 gitleaks detect --source . --no-banner --redact
 ```
 
----
+`npm test` (`package.json`) runs `node --check` across `server.js`, `main.js`, and engine/public modules, `node --test` over the `tests/test_*.js` suites, and `npm run audit:secrets` (`node engine/secret_scanner.js`).
+
+<details>
+<summary>Repository tree</summary>
+
+```text
+zoth-civilization/
+├── assets/hero-banner.svg
+├── bin/zoth-civ
+├── bin/zoth-civilization-tui
+├── data/*.json
+├── data/adytum_keys.json
+├── docs/
+├── electron/
+├── engine/simulation.js
+├── engine/mind_engine.js
+├── engine/adytum_rite.js
+├── engine/local_talk.js
+├── engine/secret_scanner.js
+├── main.js
+├── package.json
+├── public/app.js
+├── public/civ_gameplay_engine.js
+├── public/sphere_world.js
+├── public/interplanetary_system.js
+├── public/civ_pass2.js
+├── public/zoth_game_intro.js
+├── server.js
+└── tests/
+```
+
+</details>
 
 ## Support
 
-Zoth Civilization v3.0 is 100% free and open-access with zero paywalls. Optional support:
+Zoth Civilization v3.0 is free and open-access with zero paywalls. Optional support:
+
 - [Buy Us a Coffee (Stripe)](https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X)
 - **Solana Tip Address**: `GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK`
-
----
 
 ## License
 
